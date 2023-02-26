@@ -246,6 +246,41 @@ try{
 
 
 
+$对象中的链表相互连接，通过链表来确定包含链表的对象$
+
+> 简单来说，我们用链表连接了分配的各个内存，现在如何用链表反推出内存中的对象本体？
+
+![image-20230226201707877](C:\Users\28635\AppData\Roaming\Typora\typora-user-images\image-20230226201707877.png)
+
+如图节选自ucore
+
+```c++
+typedef struct list_enrty{
+  list_entry* prev,next;
+} list_entry_t;		// 定义一种通用链表，可以放在任意对象中对对象进行连接,甚至可以连接不同类对象
+// 这里取ucore中的代码为例
+typedef struct free_area{	// 空闲区域头节点
+  list_entry_t free_list;
+  unsigned int nr_free;
+} free_area_t;
+
+struct page{
+  list_entry_t page_link;
+  ...
+};
+// 结合上面的图，思考如何轮询所有page
+free_area_t free;
+list_entry_t* s=&free.free_list;
+while((s=s->next)!=&free.free_list){
+  page* t=s2p(s,page_link);
+}
+#define s2page(ptr,member) to_struct(ptr,struct page,member)	// 将指针转为page对象的指针，这里调用了通用宏to_struct
+#define to_struct(ptr,type,member) \	// 通用宏，将任意type中的ptr转为type自身的ptr
+(type*)((char*)(ptr)-offset(member,type))
+#define offset(member,type) \	// 对象成员在对象中的地址偏移
+(size_t)(&(((type*)0)->member))
+```
+
 
 
 
@@ -816,10 +851,14 @@ public:
 	{
 		return const_cast<int&>(static_cast<const txt&>(*this).self());
     // 这里的static_cast<const txt&>是必要的，不然会递归调用non-const函数，成死循环，加了转义符后直接调用const函数，最后返回再去除const即可
+    
     // 疑问：能否只写const函数？因为const obj和non-const obj都能调用const函数。
     // 答：不能，因为返回值可能不同.
     // 例如我定义 const T& f() const 这样的话凡是调用该函数都无法修改成员变量，若我希望我的non-const obj能通过f修改自己的成员变量，就会失败，这样的话，缺少T& f()的定义是不合理的
     // 同理 T& f() const 这样的定义会导致限定符丢弃，这样const obj就不能发挥作用
+    
+    // 疑问：能否用const成员函数调用non-const成员函数来实现？
+    // 答：不能，因为const成员函数的规则就是不能改变成员变量，但non-const成员函数并无此规则，因此const调用non-const有可能因为non-const改变成员变量而引发不好的结果
     
 	}
 private:
@@ -827,3 +866,67 @@ private:
 };
 ```
 
+
+
+## 条款4：确定对象被使用前已经初始化
+
+$1.初始化不是赋值$
+
+```c++
+class tst{
+  public:
+  
+  tst(const int& u,const int& v)
+  {
+    a=u;	// 典型的赋值操作，不算初始化
+    b=v;
+  }
+  tst(const int& u,const int& v):a(u),b(v){}	// 使用成员初值列完成初始化动作
+  tst():a(0),b(0){}		// 默认构造时，内置类型必须显式初始化，自定义类型则可以直接不带参数(通常有默认构造)
+  
+  int a;
+  int b;
+}
+```
+
+
+
+$2.不同编译单元之间确保预期顺序初始化的方法$
+
+> 类内的成员初始化是依照顺序，但不同编译单元的对象初始化顺序则完全无法确定。
+
+$C++中的规定:local\ static对象(函数内的static对象，其他的static对象叫non-static对象)在其函数调用时$
+
+$如果发生定义则被初始化$
+
+$因此想到在类内使用local\ static来定义对象作为返回值以确保其被调用时必然已经初始化$
+
+```C++
+// A.hpp
+class A{};
+A& temp()
+{
+  static A f;
+  return f;
+}
+
+// B.hpp                                                                                                                                                                                                                                                       
+class B{};
+B::B(params)
+{
+  ...
+  int a=temp().fku();
+	...
+}
+
+```
+
+
+
+
+
+# 设计模式
+
+## 1 Singleton模式
+
+>
