@@ -1,0 +1,829 @@
+# C++妙用
+
+>
+
+## 字符串
+
+```c++
+// to_string(T t)
+// 将数值类型转换为为字符串类型，T可以是int,double,float等
+
+
+
+```
+
+
+
+# 数学符号
+
+## 1.取整
+
+$取整符号包含两种：向上或向下取整:$
+
+$向下取整:\ 小于等于当前值的最大整数，记为[n]，例如[\frac{10}{3}]=3，[\frac{9}{3}]=3$
+
+$向上取整:\ 大于等于当前值的最小整数，\begin{cases} n,\ n\in Z \\ \\ [n]+1，\ n\notin Z \end{cases}$
+
+$常用代码(API)：$
+
+```c++
+// 向下取整
+int floor(T t)		// 向下取整函数
+// 1.整数除法形式
+cout<<5/2<<endl;	// 2
+// 2.浮点数形式
+cout<<floor(3.3)<<endl	// 3
+
+// 向上取整
+int ceil(T t)			// 向上取整函数
+// 整数除法形式
+cout<<(n+d-1)/n<<endl		// 本质上就是d/n的向上取整
+// 浮点数形式
+cout<<ceil(3.3)<<endl		// 4
+// 注意点：ceil中如果用形如ceil(3/2)的形式会失效，因为3/2结果是int型的1，ceil后仍为1，实际上应该是2
+// 所以用ceil时把内部转为浮点型即可	ceil((float)3/2)
+
+// 四舍五入
+int round(T t)
+cout<<round(1.5)<<endl	// 2
+cout<<round(1.49)<<endl // 1
+// 注意：要慎用round，因为浮点型会有误差，导致结果有所偏差，例如1.5可能是1.4999999999导致结果偏差
+```
+
+
+
+
+
+# $头文件$
+
+## $预防头文件重复包含$
+
+$当我们在包含头文件时，有时很难避免重复包含头文件，因此我们需要用一些手法来避免这样的问题$
+
+$头文件首位$
+
+```c++
+#ifndef _SOMEHEAD_H_		// 若未包含该头文件
+#define _SOMEHEAD_H_		// 则定义(包含)该头文件
+// snip								 // 文件内容
+#endif								 // 结束
+```
+
+$若头文件被重复包含(两层以上)，则其内函数要内联inline$
+
+
+
+# $流$
+
+## $cin输入错误后的挽回$
+
+> $有时使用cin时难免会有输入错误，且一旦错误后就会开始无限循环，因此需要解决该问题$
+
+```c++
+// 输入错误，如下例
+int a;
+while(true)	cin>>a;
+// 此时如果我们输入abc之类的非int型内容，就会出错，且难以挽回，此时需要如下操作
+while(true)
+{
+  if(cin>>a){ ... }
+  else
+  {
+    cin.clear();		// 删除错误标志位	错误标志位可以通过 cin.rdstate()来读取
+    							// rdstate: 	0:无错误		1:已达到文件尾 	2:非致命错误		3:致命错误
+    cin.ignore(1024,'\n');	// 把cin缓冲区中换行符前的1024个字符剔除
+  }
+}
+```
+
+
+
+# $参数$
+
+## $int \ main(int \  argc,char\ *argv[\ ])中参数的意义$
+
+> 过去不太清楚其中的含义
+
+```c++
+// 首先 
+// int argc 表示程序运行时的参数数量
+
+// char * argv[]则储存程序运行时输入的参数
+
+// 例如：
+// 我们使用tcp网络时，一般会输入
+// ./xxx.out 9190 
+// 这里的./xxx.out就是第一个参数，也就是argv[0],之后的参数以此类推
+// 此时的argc就是2，因为执行时我们输入了两个参数
+```
+
+
+
+
+
+# $C++基础$
+
+> 包括里面的数据结构等内容
+
+## 1.容器
+
+> 分为Sequence Containers(顺序容器) 以及 Associative Containers(关联容器) 还有Unordered Containers(无序容器)
+
+
+
+
+
+
+
+
+
+
+
+## 2.内存管理
+
+> 学而不思则罔，思而不学则殆
+
+
+
+### $1.四个层面的基本用法$
+
+```c++
+// 1. malloc and free						C函数
+void* p1=malloc(512);		// 分配一个512bytes的空间
+free(p1);			// 释放该空间
+
+// 2. new and delete						C++表达式
+complex<int>* p2=new complex<int>;	// new一种类型(该类型的大小已经确定)
+delete p2;			// 释放
+
+// 3. operator new()  /  operator delete()				C++函数
+void* p3=::operator new(512);	// 源码中是调用的malloc
+::operator delete(p3);	//	源码中调用的是free
+// 该方法与方法1类似
+
+// 4. allocator<T>::allocate() / allocator<T>::deallocate()			C++标准库
+// 以下是三种编译器的差别
+#ifdef _MSC_VER
+// 函数均为 non-static
+  int* p4=allocator<int>().allocate(3,(int*)0);	// 分配3个int
+allocator<int>().deallocate(p4,3);
+#endif
+
+#ifdef __BORLANDC__
+// 函数均为 non-static
+	int* p4=allocator<int>().allocate(5);	// 分配5个int
+allocator<int>().deallocate(p4,5);
+#endif
+
+#ifdef __GNUC__
+// old version
+// 函数均为 static
+void* p4=alloc::allocate(512);	// 分配512byte
+alloc::deallocate(p4,512);
+// 这些东西较为古老，仅作参考
+
+// new version
+// 函数均为 non-static
+void* p4=allocator<int>().allocate(7);	// 分配7个int
+allocator<int>().deallocate((int*)p4,7);
+
+// 函数均为 non-static
+void* p5=__gun_cxx::__pool_alloc<int>().allocate(9);	// 分配9个int，内存池操作
+__gnu_cxx::__pool_alloc<int>().deallocate((int*)p5,9);
+#endif
+```
+
+### $2.具体使用$
+
+```c++
+// 代码
+complex* z=new complex(1,2);
+
+// 编译器转为
+complex* z;
+try{
+  void* mem=operator new(sizeof(complex));	// 先allocate
+  z=static_cast<complex*>(mem);	// cast
+  z->complex::complex(1,2);	// construct
+  // 可替换为 new(z) complex(1,2)
+}
+catch(std::bad_alloc){
+  // 失败则不执行construct
+}
+
+// array new
+complex * z=new complex[3];
+delete [] z;		// 创建array会调用3次delete,若没有使用delete [],则只调用一次
+// array new 必须保证类型有默认构造函数，否则就会报错
+str * s=new str[3]; 	// 无默认构造函数则会报错
+// placement new ，将object创建到已经分配好的内存中
+char* buf=new char[sizeof(complex)*3];
+complex* pc=new(buf)complex(1,2);	// 在给定的buf中构造complex
+delete [] buf;
+// complex* pc=new(buf)complex(1,2);
+// 	|
+// 	v
+complex *pc;
+try{
+  void * mem=operator new(sizeof(complex),buf);	
+  pc=static_cast<complex*>(mem);
+  pc->complex::complex(1,2);
+}
+// complex* pc=new(buf)complex(1,2);该句只是构造，没有分配内存，因为内存在上一句已经分配好了
+```
+
+ 
+
+####  $内存池$
+
+> 先分配一大块内存，然后在里面做切割
+
+```c++
+
+```
+
+
+
+
+
+
+
+
+
+## $3.面向对象$
+
+>一些技术
+
+### complex的实现
+
+> 复数的一些实现
+
+```c++
+// 首先是.h文件内容
+// ps：.h文件中通常不写函数的定义，如果要写，一定要加inline(类中由于是默认inline,故不用加该关键字)
+// ps2: 同类的object互为friend(也就是说可以互相直接拿private内容)
+class complex
+{
+public:
+	complex(double a=0,double b=0):r(a),i(b){}
+	complex(const complex& com);
+	complex& operator=(const complex& z);
+
+	complex& operator+=(const complex& com);
+	complex& operator+=(const double& a);
+
+	complex& operator-=(const complex& com);
+	complex& operator-=(const double& a);
+
+	complex& __doapl(complex* ths, const complex& r);
+  
+	double real() const;
+	double img() const;
+
+	double mod() const;
+  
+private:
+	double r, i;
+};
+
+complex operator+(const complex& a, const complex& b);
+complex operator+(const complex& a, const double& b);
+complex operator+(const double& a, const complex& b);
+
+complex operator-(const complex& a, const complex& b);
+complex operator-(const complex& a, const double& b);
+complex operator-(const double& a, const complex& b);
+
+complex operator*(const complex& a, const complex& b);
+complex operator*(const complex& a, const double& b);
+complex operator*(const double& a, const complex& b);
+
+complex operator/(const complex& a, const complex& b);
+complex operator/(const complex& a, const double& b);
+complex operator/(const double& a, const complex& b);
+
+std::ostream& operator<<(std::ostream& os, const complex& z);
+
+// 接着是.cpp内容
+// 复数设计
+complex& complex::operator=(const complex& z)
+{
+	i = z.i;
+	r = z.r;
+	return *this;
+}
+complex& complex::operator+=(const complex& com)
+{
+	r += com.r;
+	i += com.i;
+	return *this;
+}
+complex& complex::operator+=(const double& a)
+{
+	r += a;
+	return *this;
+}
+
+complex& complex::operator-=(const complex& com)
+{
+	r -= com.r;
+	i -= com.i;
+	return *this;
+}
+complex& complex::operator-=(const double& a)
+{
+	r -= a;
+	return *this;
+}
+// 实部
+double complex::real() const 
+{
+	return r;
+}
+// 虚部
+double complex::img() const
+{
+	return i;
+}
+// 模长
+double complex::mod() const
+{
+	return _sqr_(i * i + r * r);
+}
+
+// 加 
+inline
+complex& complex::__doapl(complex* ths, const complex& r)
+{
+	ths->r += r.r;
+	ths->i += r.r;
+	return *ths;
+}
+
+// + 重载
+complex operator+(const complex& a, const complex& b)
+{
+	return complex(a.real() + b.real(), a.img() + b.img());
+}
+complex operator+(const complex& a, const double& b)
+{
+	return complex(a.real() + b, a.img());
+}
+complex operator+(const double& a, const complex& b)
+{
+	return complex(a + b.real(), b.img());
+}
+
+// - 重载
+complex operator-(const complex& a, const complex& b)
+{
+	return complex(a.real() - b.real(), a.img() - b.img());
+}
+complex operator-(const complex& a, const double& b)
+{
+	return complex(a.real() - b, a.img());
+}
+complex operator-(const double& a, const complex& b)
+{
+	return complex(a - b.real(), - b.img());
+}
+
+// * 重载
+complex operator*(const complex& a, const complex& b)
+{
+	return complex(a.real() * b.real() - a.img() * b.img(), a.real() * b.img() + a.img() * b.real());
+}
+complex operator*(const complex& a, const double& b)
+{
+	return complex(b * a.real(), b * a.img());
+}
+complex operator*(const double& a, const complex& b)
+{
+	return complex(a * b.real(), a * b.img());
+}
+
+// / 重载
+complex operator/(const complex& a, const complex& b)
+{
+	double t = b.img() * b.img() + b.real() * b.real();
+	double real = a.real() * b.real() + a.img() * b.img();
+	double img = -a.real() * b.img() + a.img() * b.real();
+	return complex(real / t, img / t);
+}
+complex operator/(const complex& a, const double& b)
+{
+	return complex(a.real() / b, a.img() / b);
+}
+complex operator/(const double& a, const complex& b)
+{
+	double t = b.img() * b.img() + b.real() * b.real();
+	return complex(a * b.real() / t, -a * b.img() / t);
+}
+
+// 输出
+std::ostream& operator<<(std::ostream& os, const complex& z)
+{
+	if ( z.real() == 0 && z.img()==0) {
+		return os << 0;
+	}
+	else if (z.real() == 0){
+		return os << "i " << z.img();
+	}
+	else if (z.img() == 0){
+		return os << z.real();
+	}
+	return os << z.real() << " + i " << z.img();
+}
+```
+
+
+
+### string的实现
+
+> string实现很有特色，因为要维护point，所以有些技术
+
+```c++
+// .h
+class str
+{
+public:
+	str();
+	str(const char* s);
+	str(const str& s);
+	str& operator=(const str& s);
+	str& operator=(const char* s);
+	str& operator+=(const str& s);
+
+	inline int len() { return strlen(data); }
+	
+	inline char* get_c_str() const 
+	{ 
+		return data; 
+	}
+
+
+	~str();  // 因为维护了point，所以必须写析构函数
+private:
+	char* data;
+
+};
+
+str operator+(const str& a, const str& b);
+
+std::ostream& operator<<(std::ostream& os, const str& s);
+
+// .cpp
+// string设计
+str::str()
+{
+	data = new char[1];
+	*data = '\0';
+}
+str::str(const char* s)
+{
+	if (s) {
+		data = new char[strlen(s) + 1];
+		strcpy(data, s);
+	}
+	else {
+		data = new char[1];
+		*data = '\0';
+	}
+}
+str::str(const str& s)
+{
+	data = new char[strlen(s.data)+1];
+	strcpy(data, s.data);
+}
+str& str::operator=(const str& s)
+{
+	if (&s == this) {
+		return *this;
+	}
+	if (data) {
+		delete data;
+	}
+	data = new char[strlen(s.data) + 1];
+	strcpy(data, s.data);
+}
+str& str::operator=(const char* s)
+{
+	if (data) {
+		delete [] data;
+	}
+	data = new char[strlen(s) + 1];
+	strcpy(data, s);
+	return *this;
+}
+str& str::operator+=(const str& s)
+{
+	size_t len = strlen(data);
+	char* temp = data;
+	data = new char[len + strlen(s.data) + 1];
+	strcpy(data, temp);
+	strcpy(data + len, s.data);
+	delete [] temp;
+	return *this;
+}
+str::~str()
+{
+	delete [] data;
+}
+
+str operator+(const str& a, const str& b)
+{
+	str t = a;
+	return t += b;
+}
+
+std::ostream& operator<<(std::ostream& os, const str& s)
+{
+	//os << s.get_c_str();
+	return os << s.get_c_str();
+}
+```
+
+
+
+### 3. stack and heap
+
+> stack是处于某个作用域的scope的一块内存空间。当调用函数时，函数本身也会形成一个stack来放置它所接收的参数以及返回地址。系统自动回收的空间。
+>
+> heap是由操作系统提供的一块global内存空间，程序可动态分配。简单来说就是需要手动释放的空间。
+
+#### stack object
+
+```c++
+class complex{...};
+...
+{
+  complex c(1,2);
+}
+// c就是所谓的stack object，其生命在作用域scope结束的时候结束，这种作用域内的object，又叫做auto object，因为其被自动清理掉
+```
+
+#### stack  local  objects
+
+```c++
+class complex{...};
+...
+{
+  static complex c(1,2);
+}
+// c的生命离开作用域后依然存在，直到程序结束
+```
+
+#### global  objects
+
+```c++
+class complex{...};
+...
+static complex c(1,2);  
+int main()
+{
+	...
+}
+// c在整个程序结束之后结束
+```
+
+#### heap  objects
+
+```c++
+class complex{...};
+...
+{
+  complex * p=new complex;
+  delete p;	// 若没有，则内存泄漏(memory leak)
+}
+// p在其被delete之后结束,若内存泄漏，则p消失，但是其指向的内存依然存在
+```
+
+
+
+### 4.智能指针
+
+> 简单来说，就是功能更全面的指针
+
+```c++
+template<class T>
+class s_p{		// shared_pointer
+  public:
+  s_p(T* s):p(s){}
+  T& operator *() const{ return *p; }
+  T* operator ->() const{ return p; }
+  
+  private:
+  T* p;
+  long pn;
+};
+class Foo{
+  public:
+  void method(){}
+};
+
+s_p<double> f(new Foo);
+Foo u(*f);
+f->method();
+// f->method() == p->method()
+```
+
+### 5.转换函数
+
+> 当对象需要转型时使用
+
+```c++
+class frac{
+  frac(int s,int m=1):son(s),mom(m){}
+  operator double() const	// 注意，转换函数不需要返回类型
+  {
+    return double(son)/mom;
+  }
+  
+  private:
+  int son;
+  int mom;
+};
+```
+
+
+
+
+
+
+
+
+
+# Effective C++
+
+> 将所有条款精炼一下
+
+##  条款2：少用#define
+
+$主要是类内变量的初始化分析in-class member init$
+
+$1.非静态成员可以直接类内初始化(自然也可以类内声明，类外初始化)$
+
+```c++
+class tst{
+  public:
+  	int a=10;
+  	double b=10.0;
+};
+```
+
+$2.静态成员无法类内初始化(除非是静态常量ints(例如int,char,bool)类型)$
+
+```c++
+class tst{
+  public:
+  static int a=10; // error 静态成员不能类内初始化
+  static const int b=10; // ok 静态常量ints可以类内初始化
+  static const double c=10.0; // error 静态常量只有ints类型可以类内初始化
+};
+```
+
+$3.当需要类内常量整型，但编译器不允许直接类内初始化时，使用enum\ hack技术$
+
+> enum hack ： 一个属于枚举类型的数值可以权充ints被使用
+>
+> enum hack和#define一样不会导致多余的开销
+
+```c++
+class tst{
+  public:
+  	enum {a=10};	// 获得一个类似于#define的常量，但有scope，同时该常量的地址被隐藏
+  	int f[a];
+};
+```
+
+$4.宏定义函数可以被template \ inline函数取代以取得type\ safe$
+
+$看以下例子$
+
+```c++
+#define CALL_WITH_MAX(a,b) f((a)>(b)?(a):(b)) 	// 用a和b中较大值来调用函数f
+// 这种写法会导致一些问题
+int a=5,b=0;
+CALL_WITH_MAX(++a,b);	// 这里a被加了2次
+CALL_WITH_MAX(++a,b+10);	// 这里a被加了1次
+// 期望的结果实际上应该是a被加了一次后与b比较并调用较大的，这里出现了问题
+
+// type safe写法
+template<class T>
+inline void callWithMax(const T& a,const T& b)
+{
+  f(a>b?a:b);
+}
+// 这里即便使用callWithMax(++a,b)无论如何也只会加一次，符合预期
+```
+
+
+
+## 条款3：多用const
+
+$1.尽量让函数返回常量值$
+
+>避免用户的逆天操作
+
+```c++
+// 例如做一个rational number的操作
+class r_n{...};
+r_n operator*(const r_n& a,const r_n& b);	// 如此写法其实一般来讲没问题，但如果有人做以下操作
+r_n a,b,c;
+(a*b)=c;	// 这样的话就会造成世界大战，相当危险
+const r_n operator*(const r_n& a,const r_n& b);	// 这种写法就不会有困扰，毕竟没人会拿返回值来当变量操作
+```
+
+$2.常量成员函数不能更改non\_static\ member \ value$
+
+> 常量成员函数：可以被const object调用的成员函数
+
+> 字面意思，符合bitwise(成员函数不更改对象的任何成员变量(static除外))
+
+$C++本身是bitwise的，但会有一些特别情况：非完备的const性质仍能通过bitwise测试。$
+
+$例如object内包含了一根指针，但并不包含指针所指物，而有一个成员函数改变了指针所指物的话，这样的成员函数$
+
+$称不上'const的'，但可以通过bitwise测试 $
+
+```C++
+class txt{
+  public:
+  char& operator[](std::size_t position) const
+  {return ptxt[position];}
+  private:
+  char* ptxt;
+}
+const txt f("hello");
+char* p=&f[0];
+p[0]='j';		// 于是f种的hello变成了jello
+```
+
+$由于有这样的例子，产生了logical\ constness,也就是允许const成员函数可以修改所处理对象内的bits，前提是不被$
+
+$客户端侦测出$
+
+$但有时我们在使用常量成员函数时需要修改非静态成员变量，但此时我们会被编译器的bitwise机制给约束$
+
+```c++
+class txtBlock{
+  public:
+  size_t length() const;
+  private:
+  char* p;
+  size_t len;
+  bool isValid;
+};
+size_t txtBlock::length()const
+{
+  if(!isValid){
+    len=strlen(p);		// error 常量成员函数不能修改非静态成员变量	
+    isValid=true;			// 同上
+  }
+  return len;
+}
+// 以上例子明显被客户端(编译器)给侦测到非bitwise,但事实上修改是可以接受的，或者说必要的，我们此时希望通过编译，就可以使用关键字mutable
+class txtBlock{
+  public:
+  size_t length() const;
+  private:
+  char* p;
+  mutable size_t len;	// 如此一来，即便是在const成员函数中，该变量仍然可以修改
+  mutable bool isValid;	// 同上
+};
+```
+
+$3.避免const成员函数和non-const成员函数的重复性$
+
+> 有时写两类成员函数要写大量相同的操作，此时可以在non-const函数中调用const函数来解决重复性
+
+```c++
+class txt {
+public:
+	
+	txt(int u):p(u){}
+
+	const int& self() const
+	{
+		cout << "const成员函数" << endl;
+		// 操作1
+		// 操作2
+		// 操作3
+		// 操作n
+		return p;
+	}
+	int& self()
+	{
+		return const_cast<int&>(static_cast<const txt&>(*this).self());
+    // 这里的static_cast<const txt&>是必要的，不然会递归调用non-const函数，成死循环，加了转义符后直接调用const函数，最后返回再去除const即可
+    // 疑问：能否只写const函数？因为const obj和non-const obj都能调用const函数。
+    // 答：不能，因为返回值可能不同.
+    // 例如我定义 const T& f() const 这样的话凡是调用该函数都无法修改成员变量，若我希望我的non-const obj能通过f修改自己的成员变量，就会失败，这样的话，缺少T& f()的定义是不合理的
+    // 同理 T& f() const 这样的定义会导致限定符丢弃，这样const obj就不能发挥作用
+    
+	}
+private:
+	int p;
+};
+```
+
