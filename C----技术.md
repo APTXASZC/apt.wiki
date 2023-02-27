@@ -922,6 +922,36 @@ B::B(params)
 ```
 
 
+## 条款5：了解C++默默编写并调用了哪些函数
+>创建一个空类，编译器会自动帮你写default构造函数、copy构造函数、析构函数以及copy assignment操作符
+$1.reference一旦绑定便无法指向别的对象$
+
+
+# 条款6：若不想使用编译器自动生成的函数，就明确拒绝
+>通过上一条款，我们知道创建C++对象即使不创建构造函数，编译器也会自动帮忙创建，因此如果希望创建的对象是独有的（无法赋值给别的对象），这就需要将copy构造函数和copy assignment操作符写到private中且空实现
+```c++
+class tst{
+private:
+tst(const tst&);  // 如此一来，别的对象无法调用tst的copy构造函数，且即便是friend或成员函数调用，由于是空实现，也不会产生任何影响
+tst& operator=(const tst&);
+};
+```
+$以上方法在一般情况下是好的，但如果成员函数调用或者friend调用private中的构造函数，那么链接器就要出问题，所以把这种可能结果转移到编译期是比较好的，只需要一个base class(uncopyable函数)$
+```c++
+class uncopyable{
+protected:
+uncopyable(){}
+~uncopyable(){}
+private:
+uncopyable(const uncopyable&);
+uncopyable& operator=(const uncopyable&);
+};
+class HomeForSale:private uncopyable{
+...
+};   // 如此一来，HomeForSale这个obj便无法被copy了
+```
+
+
 
 
 
