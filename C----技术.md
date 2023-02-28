@@ -951,6 +951,28 @@ class HomeForSale:private uncopyable{
 };   // 如此一来，HomeForSale这个obj便无法被copy了
 ```
 
+## 条款7：为多态基类声明virtual析构函数
+>如果对象之间有继承关系，就必须要注意其释放是否完全
+$1.任何基类，最好将析构函数写为virtual的
+```c++
+// 举一个反例
+class base{
+public:
+base();
+~base();
+private:
+int a;
+int b;
+};
+class drived:public base{
+public:
+doubl c;
+};
+base* p=getdrived();
+...
+delete p;   // 此时由于p是基类指针派生的派生指针，此时仅会析构掉base类里的内容，而derived中独有的内容又没有析构，造成局部销毁，内存泄漏应运而生
+```
+
 
 
 
