@@ -680,7 +680,22 @@ class frac{
 };
 ```
 
-
+### 异常处理
+```c++
+// 异常处理主要是try catch以及throw语句使用
+double div(double a,double b)
+{
+    if(b==0){
+        throw -1;
+    }
+    else
+        return a/b;
+    catch(...){
+        cout<<"mom < 0"<<endl;
+    }
+}
+// try 用于限定catch的场景
+```
 
 
 
@@ -988,7 +1003,11 @@ $但如果不为了实现多态或者基类的话，没必要写虚函数，因�
 $总结：任何要作为基类的class以及要实现多态的class，其析构函数都写成虚函数，否则别写成虚函数
 
 ## 条款8：别让异常逃离析构函数
+>如果析构函数中有异常抛出，那么就在析构函数中捕获处理(吞下或结束程序)，而不要脱离析构函数
 
+## 条款9：不要在构造和析构的过程中调用virtual函数
+$1.在构造函数中调用virtual函数$
+$如此操作，在derived class中会首先调用base class的构造函数，在base class构造期间，derived class 会被认为是base class，如果base class调用了virtual函数(且为derived class独有)，则相当于调用了derived class的未初始化的对象，造成未定义结果
 
 
 
