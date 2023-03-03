@@ -680,7 +680,7 @@ class frac{
 };
 ```
 
-### 异常处理
+### 6.异常处理
 ```c++
 // 异常处理主要是try catch以及throw语句使用
 double div(double a,double b)
@@ -695,6 +695,19 @@ double div(double a,double b)
     }
 }
 // try 用于限定catch的场景
+```
+
+## variadic templates 数量不定的模板参数
+```c++
+void print(){
+    // 这里必须写一个空实现，来应对print(infos...)中infos为空的情况
+}
+template<typename T,typename... Types>  // 接受两组模板参数，第一个T，第二个不确定，可以很多 
+void print(const T& info,const T&... infos)
+{
+    cout<<info<<endl;
+    print(infos...);    // 这里实际上会递归调用print
+}
 ```
 
 
